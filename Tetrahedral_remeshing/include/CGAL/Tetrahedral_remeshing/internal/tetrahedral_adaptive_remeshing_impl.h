@@ -882,6 +882,8 @@ public:
 
     m_c3t3.swap(c3t3);
     // c3t3 now holds the old triangulation, destroyed here
+    CGAL_assertion(m_c3t3.triangulation().tds().vertices().check_timestamps_are_valid());
+    CGAL_assertion(m_c3t3.triangulation().tds().cells().check_timestamps_are_valid());
   }
 
   void remesh(const std::size_t& max_it,
