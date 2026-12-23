@@ -43,6 +43,9 @@ Release date: June 2027
   [`CGAL::Polygon_mesh_processing::triangulate_face()`](https://doc.cgal.org/6.4/PMP_Remeshing/group__PMP__meshing__grp.html)
   and [`CGAL::Polygon_mesh_processing::triangulate_faces()`](https://doc.cgal.org/6.4/PMP_Remeshing/group__PMP__meshing__grp.html).
   The map is updated so that the faces created by the triangulation of a face have the same patch id as this face.
+- Added a new named parameter `do_not_triangulate_faces` to
+  [`CGAL::Polygon_mesh_processing::split_long_edges()`](https://doc.cgal.org/6.4/PMP_Remeshing/group__PMP__local__remeshing__grp.html),
+  to split edges without triangulating the incident faces, which then become polygonal faces.
 
 ### [2D Snap Rounding](https://doc.cgal.org/6.4/Manual/packages.html#PkgSnapRounding2) (major changes)
 
