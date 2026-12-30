@@ -1064,14 +1064,9 @@ rectangular_3_center_2_type2(
     std::nth_element(m + 1, m + 1 + cutoff, b1, op.greater_y_2_object());
     Point y_max_cutoff = *(m + 1 + cutoff);
 
-    Point Pmin = v(rect(x_min_cutoff, y_min_cutoff),
-                   less_x_2(x_min_cutoff, y_min_cutoff) ?
-                   less_y_2(x_min_cutoff, y_min_cutoff) ? 3 : 0
-                   : less_y_2(x_min_cutoff, y_min_cutoff) ? 2 : 1);
-    Point Pmax = v(rect(x_max_cutoff, y_max_cutoff),
-                   less_x_2(x_max_cutoff, y_max_cutoff) ?
-                   less_y_2(x_max_cutoff, y_max_cutoff) ? 1 : 2
-                   : less_y_2(x_max_cutoff, y_max_cutoff) ? 0 : 3);
+    // x of the first point, y of the second point
+    Point Pmin = op.pt_a_r()(x_min_cutoff, y_min_cutoff, FT(0)); // abusing pt_at_r with 0 because there is no cp
+    Point Pmax = op.pt_a_r()(x_max_cutoff, y_max_cutoff, FT(0));
 
     Rectangle B = rect(Pmin, Pmax);
 
@@ -1165,7 +1160,12 @@ CGAL_3CENTER_REPEAT_CHECK:
 
     // we still have a covering
 
-    if (s_b == s) {
+    // the points in [s_u, s_b] are at the same distance from the corner
+    RandomAccessIterator s_u =
+      partition(s, s_b,
+                [&op, s_b](const Point& p){ return op.delta()(p) < op.delta()(*s_b); });
+
+    if (s_u == s) {
       CGAL_expensive_assertion_code(
         std::vector< Point > tmppts(f, l);
         RandomAccessIterator ii =
@@ -1214,22 +1214,24 @@ CGAL_3CENTER_REPEAT_CHECK:
 
     // we have to take the next smaller side length
     RandomAccessIterator next =
-      max_element_if(s, s_b,
-                     [&op](const Point& p1, const Point& p2){ return op.delta()(p1) < op.delta()(p2); },
-                     [&op, s_b](const Point& p){ return op.delta()(*s_b) != op.delta()(p); });
+      max_element(s, s_u,
+                  [&op](const Point& p1, const Point& p2){ return op.delta()(p1) < op.delta()(p2); });
     rho_max = op.delta()(*s_b);
     q_t_at_rho_max = q_t, q_r_at_rho_max = q_r;
     CGAL_assertion(op.delta()(*next) < op.delta()(*s_b));
-    q_t_afap = op.update_x_square(q_t_afap, *s_b);
-    q_r_afap = op.update_y_square(q_r_afap, *s_b);
+    // these get uncovered now
+    for (RandomAccessIterator it = s_u; it != s_b + 1; ++it) {
+      q_t_afap = op.update_x_square(q_t_afap, *it);
+      q_r_afap = op.update_y_square(q_r_afap, *it);
+    }
     q_t = op.place_x_square(q_t_afap, r, op.delta()(*next));
     q_r = op.place_y_square(q_r_afap, r, op.delta()(*next));
 
     // again check for covering
     auto le_delta_next = [&op, next](const FT& v){ return op.delta()(*next) >= v; };
-    b2 = partition(s_b, e,
+    b2 = partition(s_u, e,
                    [&op, &le_delta_next, &q_t](const Point& p){ return le_delta_next( op.distance()(q_t,p) ); });
-    b1 = partition(s_b, b2,
+    b1 = partition(s_u, b2,
                    [&op, &le_delta_next, &q_r](const Point& p){ return le_delta_next( op.distance()(q_r,p) ); });
     b3 = partition(b2, e,
                    [&op, &le_delta_next, &q_r](const Point& p){ return le_delta_next( op.distance()(q_r,p) ); });
@@ -1298,9 +1300,9 @@ CGAL_3CENTER_REPEAT_CHECK:
         (!Q_r_empty && op.compute_y_distance(q_r, Q_r) > rho_max)) {
       rho_max = max BOOST_PREVENT_MACRO_SUBSTITUTION (op.compute_x_distance(q_t, Q_t),
                                op.compute_y_distance(q_r, Q_r));
-#ifndef CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
-      CGAL_assertion(rho_max <= rad);
-#endif // ! CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
+      // keep the best covering so far if this one is not better
+      if (rho_max >= rad)
+        return o;
       rad = rho_max;
       *o++ = op.construct_corner_square(r, rad / FT(2));
       *o++ = op.construct_x_square(q_t, rad / FT(2));
@@ -1395,9 +1397,10 @@ CGAL_3CENTER_REPEAT_CHECK:
   } else
     q_t = q_t_at_rho_min, q_r = q_r_at_rho_min;
 
-#ifndef CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
-  CGAL_assertion(rad_2 <= rad);
-#endif // ! CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
+  // keep the best covering so far if this one is not better, e.g.,
+  // if two squares are already sufficient to achieve it
+  if (rad_2 >= rad)
+    return o;
   rad = rad_2;
   *o++ = op.construct_corner_square(r, rad / FT(2));
   *o++ = op.construct_x_square(q_t, rad / FT(2));
